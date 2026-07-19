@@ -763,10 +763,32 @@
     setTimeout(() => { els.toast.className = 'toast'; }, 2500);
   }
 
-  function loadStoredData() {
+  let dataSourceInfo = ''; // 标识数据来源
+
+  async function loadData() {
+    // 优先从服务器加载共享的 data.json
+    try {
+      const resp = await fetch('./data.json', { cache: 'no-cache' });
+      if (resp.ok) {
+        const serverData = await resp.json();
+        if (Array.isArray(serverData) && serverData.length > 0) {
+          // 同步到 localStorage，供管理员后续更新
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(serverData));
+          dataSourceInfo = '（服务器共享数据）';
+          return serverData;
+        }
+      }
+    } catch (e) {
+      // 服务器无 data.json，回退到 localStorage
+    }
+
+    // 回退：从 localStorage 加载
     try {
       const stored = localStorage.getItem(STORAGE_KEY);
-      if (stored) return JSON.parse(stored);
+      if (stored) {
+        dataSourceInfo = '（本地数据，未共享）';
+        return JSON.parse(stored);
+      }
     } catch (e) {}
     return [];
   }
@@ -774,6 +796,7 @@
   function saveData(data) {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+      dataSourceInfo = '（本地数据，未共享）';
       return true;
     } catch (e) {
       showToast('数据保存失败：' + e.message, 'error');
@@ -784,9 +807,9 @@
   function formatUpdateTime() {
     const count = allData.length;
     if (count === 0) {
-      els.updateTime.textContent = '数据更新：2026-07-18';
+      els.updateTime.textContent = '数据更新：暂无数据';
     } else {
-      els.updateTime.textContent = '数据更新：2026-07-18 (' + count.toLocaleString() + ' 条)';
+      els.updateTime.textContent = '数据更新：' + count.toLocaleString() + ' 条' + dataSourceInfo;
     }
   }
 
@@ -1077,7 +1100,19 @@
         allData = parsed;
         saveData(allData);
         closeImportModal();
-        showToast('导入成功：' + allData.length + ' 条记录', 'success');
+        showToast('导入成功：' + allData.length + ' 条记录，请将自动下载的 data.json 放到服务器目录', 'success');
+
+        // 自动触发下载 data.json，管理员需要将其放到服务器同一目录
+        const blob = new Blob([JSON.stringify(allData, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'data.json';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+
         formatUpdateTime();
         doSearch();
       } catch (err) {
@@ -1111,17 +1146,18 @@
       return;
     }
     try {
-      const blob = new Blob([JSON.stringify(allData, null, 2)], { type: 'application/json' });
+      const json = JSON.stringify(allData, null, 2);
+      const blob = new Blob([json], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = 'merchant-data-' + new Date().toISOString().slice(0, 10) + '.json';
+      a.download = 'data.json';
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
       closeExportModal();
-      showToast('导出成功', 'success');
+      showToast('导出成功，请将 data.json 放到服务器目录下实现数据共享', 'success');
     } catch (e) {
       els.exportError.textContent = '导出失败：' + e.message;
     }
@@ -1196,8 +1232,8 @@
     });
   }
 
-  function startApp() {
-    allData = loadStoredData();
+  async function startApp() {
+    allData = await loadData();
     formatUpdateTime();
     showEmptyState();
     bindEvents();
