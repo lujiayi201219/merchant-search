@@ -218,9 +218,21 @@
   .card-store-name .label { color: #94a3b8; margin-right: 4px; }
 
   /* Status badges */
+  .badge-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 2px;
+  }
+  .badge-label {
+    font-size: 10px;
+    color: #94a3b8;
+    font-weight: 500;
+    line-height: 1;
+  }
   .badge-row {
     display: flex;
-    gap: 6px;
+    gap: 8px;
     flex-wrap: wrap;
     flex-shrink: 0;
   }
@@ -242,12 +254,13 @@
 
   /* Key metrics grid */
   .metrics-grid {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    display: flex;
+    flex-wrap: wrap;
     gap: 10px;
     margin-bottom: 14px;
   }
   .metric-item {
+    flex: 1 1 calc(33.333% - 7px);
     background: #f8fafc;
     border-radius: var(--radius-sm);
     padding: 10px 12px;
@@ -272,7 +285,30 @@
   .metric-value.warning { color: var(--warning); }
   .metric-value.success { color: var(--success); }
 
-  /* Location & extra info */
+  /* Extra info */
+  .extra-info {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    padding: 10px 0;
+    margin: 4px 0 0;
+    font-size: 12px;
+    color: var(--text-secondary);
+  }
+  .extra-info .item {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 4px;
+  }
+  .extra-info .label {
+    color: #94a3b8;
+    font-size: 11px;
+    white-space: nowrap;
+  }
+  .extra-info .value {
+    color: var(--text);
+    font-weight: 500;
+  }
   .card-footer {
     display: flex;
     align-items: center;
@@ -831,7 +867,6 @@
     const store = item['门店'] || '';
     const status = item['状态'] || '';
     const auditStatus = item['商户审核状态'] || '';
-    const merchantStatus = item['商户状态'] || '';
     const owner = item['负责人姓名'] || '';
     const phone = item['负责人手机号'] || '';
     const storeCount = item['门店数量'] || '';
@@ -845,12 +880,20 @@
     const pd3 = item['逾期率PD3(逾期超3天)'] || '';
     const pd10 = item['逾期率PD10(逾期超10天)'] || '';
     const pd20 = item['逾期率PD20(逾期超20天)'] || '';
-    const overdueDays = item['累计逾期天数'] || '';
     const province = item['provice_name'] || '';
     const city = item['city_name'] || '';
     const district = item['district_name'] || '';
 
     const location = [province, city, district].filter(Boolean).join(' / ') || '-';
+
+    const extraItems = [
+      { label: '近60日订单', value: orders60 },
+      { label: '近90日订单', value: orders90 },
+      { label: '累计逾期条数', value: overdueCount },
+      { label: '逾期率PD3', value: pd3 },
+      { label: '逾期率PD10', value: pd10 },
+      { label: '门店数量', value: storeCount },
+    ].filter(x => String(x.value).trim() !== '' && String(x.value).trim() !== '0' && String(x.value).trim() !== '0.0');
 
     return `
       <div class="merchant-card">
@@ -860,9 +903,8 @@
             <div class="card-store-name"><span class="label">门店：</span>${escapeHtml(store)}</div>
           </div>
           <div class="badge-row">
-            ${getStatusBadge(status)}
-            ${getStatusBadge(auditStatus)}
-            ${getStatusBadge(merchantStatus)}
+            ${status ? `<div class="badge-wrap"><div class="badge-label">状态</div>${getStatusBadge(status)}</div>` : ''}
+            ${auditStatus ? `<div class="badge-wrap"><div class="badge-label">商户审核状态</div>${getStatusBadge(auditStatus)}</div>` : ''}
           </div>
         </div>
         <div class="metrics-grid">
@@ -871,7 +913,12 @@
           ${renderMetric('本月订单', ordersMonth)}
           ${renderMetric('保证金', deposit)}
           ${renderMetric('逾期率PD20', pd20)}
-          ${renderMetric('累计逾期天数', overdueDays)}
+        </div>
+        <div class="extra-info">
+          ${extraItems.map(x => `<span class="item"><span class="label">${escapeHtml(x.label)}</span><span class="value">${escapeHtml(formatValue(x.value))}</span></span>`).join('')}
+          ${location && location !== '-' ? `<span class="item"><span class="label">地址</span><span class="value">${escapeHtml(location)}</span></span>` : ''}
+          ${owner ? `<span class="item"><span class="label">负责人</span><span class="value">${escapeHtml(maskName(owner))}</span></span>` : ''}
+          ${phone ? `<span class="item"><span class="label">电话</span><span class="value">${escapeHtml(maskPhone(phone))}</span></span>` : ''}
         </div>
         <div class="card-footer">
           <div class="location-text">
@@ -881,7 +928,6 @@
           <div class="contact-text">
             ${owner ? '负责人：' + escapeHtml(maskName(owner)) : ''}
             ${phone ? ' · 电话：' + escapeHtml(maskPhone(phone)) : ''}
-            ${storeCount ? ' · 门店：' + escapeHtml(storeCount) : ''}
           </div>
         </div>
       </div>
